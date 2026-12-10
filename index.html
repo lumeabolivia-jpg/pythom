@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🍷 Calidad del Vino Tinto</title>
+  <!-- Plotly.js para gráficos interactivos -->
+  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+  <!-- PapaParse para leer archivos CSV en el navegador -->
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <style>
+    :root {
+      --primary: #722f37;
+      --primary-light: #9b434e;
+      --bg: #f8f9fa;
+      --sidebar-bg: #f0f2f6;
+      --card-bg: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      display: flex;
+      min-height: 100vh;
+      background-color: var(--bg);
+      color: var(--text);
+    }
+
+    /* Sidebar */
+    aside {
+      width: 280px;
+      background-color: var(--sidebar-bg);
+      border-right: 1px solid var(--border);
+      padding: 2rem 1.5rem;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+
+    aside h2 {
+      font-size: 1.2rem;
+      margin-bottom: 1rem;
+      color: var(--primary);
+    }
+
+    .nav-label {
+      font-size: 0.875rem;
+      font-weight: 600;
+      margin-bottom: 0.75rem;
+      color: var(--text);
+    }
+
+    .nav-options {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.65rem 0.9rem;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text);
+      font-size: 0.95rem;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+
+    .nav-btn:hover {
+      background: rgba(114, 47, 55, 0.08);
+    }
+
+    .nav-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    aside hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 1.5rem 0;
+    }
+
+    .caption {
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    /* Main Content */
+    main {
+      flex: 1;
+      padding: 2.5rem 3rem;
+      max-width: 1300px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    header h1 {
+      font-size: 2rem;
+      margin-bottom: 0.35rem;
+    }
+
+    header .subtitle {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-bottom: 2rem;
+    }
+
+    .section {
+      display: none;
+    }
+
+    .section.active {
+      display: block;
+    }
+
+    h2.sec-title {
+      font-size: 1.5rem;
+      margin-bottom: 1.25rem;
+      color: var(--primary);
+    }
+
+    h3.sub-title {
+      font-size: 1.15rem;
+      margin: 1.75rem 0 0.85rem;
+    }
+
+    /* Metrics Grid */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .metric-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.15rem 1.25rem;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    }
+
+    .metric-card .label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 0.35rem;
+    }
+
+    .metric-card .value {
+      font-size: 1.75rem;
+      font-weight: 700;
+    }
+
+    .metric-card .delta {
+      display: inline-block;
+      margin-top: 0.35rem;
+      font-size: 0.78rem;
+      background: #e0f2fe;
+      color: #0369a1;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+    }
+
+    /* Lists & Callouts */
+    ul.findings {
+      padding-left: 1.4rem;
+      line-height: 1.7;
+      margin-bottom: 1.25rem;
+    }
+
+    .callout {
+      padding: 1rem 1.2rem;
+      border-radius: 8px;
+      margin: 1rem 0;
+      font-size: 0.93rem;
+      line-height: 1.5;
+    }
+
+    .callout.info {
+      background: #eff6ff;
+      border-left: 4px solid #3b82f6;
+      color: #1e3a8a;
+    }
+
+    .callout.warning {
+      background: #fffbeb;
+      border-left: 4px solid #f59e0b;
+      color: #92400e;
+    }
+
+    .callout.success {
+      background: #ecfdf5;
+      border-left: 4px solid #10b981;
+      color: #065f46;
+    }
+
+    .callout.error {
+      background: #fef2f2;
+      border-left: 4px solid #ef4444;
+      color: #991b1b;
+    }
+
+    /* Tables */
+    .table-wrapper {
+      overflow-x: auto;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 1.25rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    th, td {
+      padding: 0.75rem 1rem;
+      text-align: right;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th:first-child, td:first-child {
+      text-align: left;
+      font-weight: 600;
+    }
+
+    th {
+      background: #f9fafb;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Charts */
+    .chart-box {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+      margin-bottom: 1.25rem;
+    }
+
+    /* Simulator Controls */
+    .sim-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.5rem;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.5rem;
+      margin: 1rem 0 1.5rem;
+    }
+
+    .slider-group {
+      margin-bottom: 1.15rem;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      margin-bottom: 0.4rem;
+    }
+
+    .slider-header span.val {
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    /* File Upload & Select */
+    .upload-box {
+      background: var(--card-bg);
+      border: 2px dashed #cbd5e1;
+      border-radius: 10px;
+      padding: 1.75rem;
+      text-align: center;
+      margin-bottom: 1.25rem;
+    }
+
+    select {
+      padding: 0.5rem 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      font-size: 0.95rem;
+      margin-bottom: 1rem;
+      background: #fff;
+    }
+
+    footer {
+      margin-top: 3rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+    }
+
+    @media (max-width: 820px) {
+      body { flex-direction: column; }
+      aside { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+      main { padding: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- BARRA LATERAL -->
+  <aside>
+    <h2>Navegación</h2>
+    <div class="nav-label">Selecciona un módulo</div>
+    <div class="nav-options">
+      <button class="nav-btn active" onclick="switchTab('resumen', this)">📊 Resumen</button>
+      <button class="nav-btn" onclick="switchTab('estadistico', this)">📈 Análisis estadístico</button>
+      <button class="nav-btn" onclick="switchTab('modelos', this)">🧮 Modelos econométricos</button>
+      <button class="nav-btn" onclick="switchTab('simulador', this)">🎛️ Simulador</button>
+      <button class="nav-btn" onclick="switchTab('csv', this)">📂 Explorar CSV</button>
+    </div>
+    <hr />
+    <p class="caption">
+      Valores resumidos transcritos del documento. El CSV original permite recalcular análisis con datos completos.
+    </p>
+  </aside>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main>
+    <header>
+      <h1>🍷 Dashboard: Calidad del Vino Tinto</h1>
+      <p class="subtitle">Análisis estadístico y econométrico · Basado en el trabajo académico</p>
+    </header>
+
+    <!-- 1. RESUMEN -->
+    <section id="tab-resumen" class="section active">
+      <h2 class="sec-title">Resumen de la investigación</h2>
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="label">Observaciones</div>
+          <div class="value">1,599</div>
+        </div>
+        <div class="metric-card">
+          <div class="label">Calidad media</div>
+          <div class="value">5.636</div>
+          <span class="delta">escala 3–8</span>
+        </div>
+        <div class="metric-card">
+          <div class="label">R² Modelo 2</div>
+          <div class="value">0.3488</div>
+        </div>
+        <div class="metric-card">
+          <div class="label">R² Modelo 3</div>
+          <div class="value">0.3542</div>
+        </div>
+      </div>
+
+      <h3 class="sub-title">Hallazgos principales</h3>
+      <ul class="findings">
+        <li>Alcohol presenta la asociación positiva más fuerte con la calidad (r = 0.4762).</li>
+        <li>La acidez volátil presenta asociación negativa (r = −0.3906).</li>
+        <li>En el Modelo 2, alcohol tiene coeficiente positivo (0.3055) y acidez volátil negativo (−1.2464), ceteris paribus.</li>
+      </ul>
+
+      <div class="callout info">
+        El documento distingue predicción condicional de causalidad. Estos resultados observacionales no demuestran causalidad por sí solos.
+      </div>
+
+      <h3 class="sub-title">Estadísticos descriptivos reportados</h3>
+      <div class="table-wrapper" id="table-summary-1"></div>
+    </section>
+
+    <!-- 2. ANÁLISIS ESTADÍSTICO -->
+    <section id="tab-estadistico" class="section">
+      <h2 class="sec-title">Análisis exploratorio</h2>
+      <h3 class="sub-title">Matriz de correlación de Pearson</h3>
+      <div class="chart-box"><div id="chart-heatmap"></div></div>
+
+      <h3 class="sub-title">Estadísticos descriptivos</h3>
+      <div class="table-wrapper" id="table-summary-2"></div>
+
+      <h3 class="sub-title">Comparar correlaciones con calidad</h3>
+      <div class="chart-box"><div id="chart-corr-bar"></div></div>
+    </section>
+
+    <!-- 3. MODELOS ECONOMÉTRICOS -->
+    <section id="tab-modelos" class="section">
+      <h2 class="sec-title">Comparación de especificaciones</h2>
+      <div class="table-wrapper" id="table-models"></div>
+      <div class="chart-box"><div id="chart-r2"></div></div>
+
+      <h3 class="sub-title">Coeficientes del Modelo 2</h3>
+      <div class="table-wrapper" id="table-beta"></div>
+      <p class="caption">
+        Los AIC/BIC del Modelo 3 están en escala logarítmica y, según el documento, no son directamente comparables con M1/M2.
+      </p>
+    </section>
+
+    <!-- 4. SIMULADOR -->
+    <section id="tab-simulador" class="section">
+      <h2 class="sec-title">Simulador de calidad — Modelo 2</h2>
+      <p>Ajusta las propiedades fisicoquímicas. La estimación usa los coeficientes reportados en el documento.</p>
+
+      <div class="sim-grid">
+        <div>
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="sl-alcohol">Alcohol (% vol.)</label>
+              <span class="val" id="val-alcohol">10.4</span>
+            </div>
+            <input type="range" id="sl-alcohol" min="8.4" max="14.9" step="0.1" value="10.4" oninput="updateSimulator()" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="sl-volatile">Acidez volátil (g/dm³)</label>
+              <span class="val" id="val-volatile">0.53</span>
+            </div>
+            <input type="range" id="sl-volatile" min="0.12" max="1.58" step="0.01" value="0.53" oninput="updateSimulator()" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="sl-sulphates">Sulfatos (g/dm³)</label>
+              <span class="val" id="val-sulphates">0.66</span>
+            </div>
+            <input type="range" id="sl-sulphates" min="0.33" max="2.0" step="0.01" value="0.66" oninput="updateSimulator()" />
+          </div>
+        </div>
+
+        <div>
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="sl-citric">Ácido cítrico (g/dm³)</label>
+              <span class="val" id="val-citric">0.27</span>
+            </div>
+            <input type="range" id="sl-citric" min="0.0" max="1.0" step="0.01" value="0.27" oninput="updateSimulator()" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="sl-sulfur">Dióxido de azufre total (mg/dm³)</label>
+              <span class="val" id="val-sulfur">46.5</span>
+            </div>
+            <input type="range" id="sl-sulfur" min="6.0" max="289.0" step="1.0" value="46.5" oninput="updateSimulator()" />
+          </div>
+        </div>
+      </div>
+
+      <div class="metric-card" style="max-width: 320px; margin-bottom: 1rem;">
+        <div class="label">Calidad estimada (Modelo 2)</div>
+        <div class="value" id="sim-result">5.64 puntos</div>
+      </div>
+
+      <p class="caption">
+        Estimación puntual calculada con los coeficientes publicados. No se presenta intervalo de confianza porque el documento no proporciona la matriz de covarianzas completa ni el error de predicción necesario.
+      </p>
+
+      <div class="callout warning">
+        La predicción puede quedar fuera del rango observado (3–8); no se recorta artificialmente.
+      </div>
+    </section>
+
+    <!-- 5. EXPLORAR CSV -->
+    <section id="tab-csv" class="section">
+      <h2 class="sec-title">Cargar el dataset original</h2>
+      <div class="upload-box">
+        <p style="margin-bottom: 0.75rem; font-weight: 600;">Sube winequality-red.csv</p>
+        <input type="file" id="csv-file" accept=".csv" onchange="handleCSV(event)" />
+      </div>
+
+      <div id="csv-status">
+        <div class="callout info">
+          El documento describe el dataset, pero no incluye el archivo CSV como anexo. Puedes cargar winequality-red.csv para habilitar este módulo.
+        </div>
+      </div>
+
+      <div id="csv-content" style="display: none;">
+        <h3 class="sub-title">Vista previa (primeras 20 filas)</h3>
+        <div class="table-wrapper" id="csv-preview"></div>
+
+        <h3 class="sub-title">Distribución de variable</h3>
+        <label for="csv-var-select">Variable para visualizar: </label>
+        <select id="csv-var-select" onchange="updateCSVHistogram()"></select>
+        <div class="chart-box"><div id="chart-csv-hist"></div></div>
+
+        <h3 class="sub-title">Descriptivos recalculados desde el archivo</h3>
+        <div class="table-wrapper" id="csv-describe"></div>
+
+        <div id="csv-scatter-container" style="display: none;">
+          <h3 class="sub-title">Calidad según alcohol</h3>
+          <div class="chart-box"><div id="chart-csv-scatter"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <p class="caption">
+        Aplicación académica de apoyo. Las cifras del resumen corresponden a las reportadas en el documento; verifica los resultados con el dataset fuente antes de presentar.
+      </p>
+    </footer>
+  </main>
+
+  <script>
+    // --- DATOS REPORTADOS ---
+    const SUMMARY = {
+      quality:              { mean: 5.6360,  median: 6.0,  std: 0.8076,  min: 3,    max: 8 },
+      alcohol:              { mean: 10.4230, median: 10.2, std: 1.0657,  min: 8.4,  max: 14.9 },
+      volatile_acidity:     { mean: 0.5278,  median: 0.52, std: 0.1791,  min: 0.12, max: 1.58 },
+      sulphates:            { mean: 0.6581,  median: 0.62, std: 0.1695,  min: 0.33, max: 2.0 },
+      citric_acid:          { mean: 0.2710,  median: 0.26, std: 0.1948,  min: 0,    max: 1.0 },
+      total_sulfur_dioxide: { mean: 46.4678, median: 38,   std: 32.8953, min: 6,    max: 289 }
+    };
+
+    const VARS = ["quality", "alcohol", "volatile_acidity", "sulphates", "citric_acid", "total_sulfur_dioxide"];
+    const CORR_MATRIX = [
+      [1.0000,  0.4762, -0.3906,  0.2514,  0.2264, -0.1851],
+      [0.4762,  1.0000, -0.2023,  0.0936,  0.1099, -0.2057],
+      [-0.3906, -0.2023, 1.0000, -0.2610, -0.5525,  0.0765],
+      [0.2514,  0.0936, -0.2610,  1.0000,  0.3128,  0.0429],
+      [0.2264,  0.1099, -0.5525,  0.3128,  1.0000,  0.0355],
+      [-0.1851, -0.2057, 0.0765,  0.0429,  0.0355,  1.0000]
+    ];
+
+    const MODEL_COMPARISON = [
+      { Modelo: "M1 Simple",   R2: 0.2267, R2_adj: 0.2263, F: 468.30, AIC: 3443.21,  BIC: 3453.96 },
+      { Modelo: "M2 Múltiple", R2: 0.3488, R2_adj: 0.3468, F: 170.70, AIC: 3176.45,  BIC: 3208.71 },
+      { Modelo: "M3 Log-Log",  R2: 0.3542, R2_adj: 0.3522, F: 174.80, AIC: -2284.12, BIC: -2251.86 }
+    ];
+
+    const BETA = {
+      Intercepto: 2.6108,
+      alcohol: 0.3055,
+      volatile_acidity: -1.2464,
+      sulphates: 0.6833,
+      citric_acid: -0.0610,
+      total_sulfur_dioxide: -0.0023
+    };
+
+    // --- NAVEGACIÓN ---
+    function switchTab(tabId, btn) {
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + tabId).classList.add('active');
+      btn.classList.add('active');
+      window.dispatchEvent(new Event('resize'));
+    }
+
+    // --- RENDER TABLAS INICIALES ---
+    function renderSummaryTable(containerId) {
+      let html = `<table><thead><tr>
+        <th>Variable</th><th>mean</th><th>median</th><th>std</th><th>min</th><th>max</th>
+      </tr></thead><tbody>`;
+      for (const [k, v] of Object.entries(SUMMARY)) {
+        html += `<tr>
+          <td>${k}</td>
+          <td>${v.mean.toFixed(4)}</td>
+          <td>${v.median}</td>
+          <td>${v.std.toFixed(4)}</td>
+          <td>${v.min}</td>
+          <td>${v.max}</td>
+        </tr>`;
+      }
+      html += `</tbody></table>`;
+      document.getElementById(containerId).innerHTML = html;
+    }
+
+    function renderModelTables() {
+      let htmlModels = `<table><thead><tr>
+        <th>Modelo</th><th>R²</th><th>R² ajustado</th><th>F</th><th>AIC</th><th>BIC</th>
+      </tr></thead><tbody>`;
+      MODEL_COMPARISON.forEach(m => {
+        htmlModels += `<tr>
+          <td>${m.Modelo}</td>
+          <td>${m.R2.toFixed(4)}</td>
+          <td>${m.R2_adj.toFixed(4)}</td>
+          <td>${m.F.toFixed(2)}</td>
+          <td>${m.AIC.toFixed(2)}</td>
+          <td>${m.BIC.toFixed(2)}</td>
+        </tr>`;
+      });
+      htmlModels += `</tbody></table>`;
+      document.getElementById('table-models').innerHTML = htmlModels;
+
+      let htmlBeta = `<table><thead><tr><th>Variable</th><th>Coeficiente</th></tr></thead><tbody>`;
+      for (const [k, v] of Object.entries(BETA)) {
+        htmlBeta += `<tr><td>${k}</td><td>${v.toFixed(4)}</td></tr>`;
+      }
+      htmlBeta += `</tbody></table>`;
+      document.getElementById('table-beta').innerHTML = htmlBeta;
+    }
+
+    // --- RENDER GRÁFICOS INICIALES ---
+    function renderCharts() {
+      Plotly.newPlot('chart-heatmap', [{
+        z: CORR_MATRIX,
+        x: VARS,
+        y: VARS,
+        type: 'heatmap',
+        colorscale: 'RdBu',
+        reversescale: true,
+        zmin: -1,
+        zmax: 1,
+        text: CORR_MATRIX.map(row => row.map(val => val.toFixed(4))),
+        texttemplate: "%{text}",
+        hoverinfo: "x+y+z"
+      }], {
+        title: 'Correlaciones entre variables',
+        margin: { t: 50, l: 140, r: 40, b: 100 },
+        yaxis: { autorange: 'reversed' }
+      }, { responsive: true });
+
+      const pairs = VARS.slice(1).map((v, i) => ({ var: v, val: CORR_MATRIX[0][i + 1] }))
+                        .sort((a, b) => a.val - b.val);
+      Plotly.newPlot('chart-corr-bar', [{
+        x: pairs.map(p => p.var),
+        y: pairs.map(p => p.val),
+        type: 'bar',
+        marker: { color: '#722f37' }
+      }], {
+        title: 'Correlación de cada atributo con la calidad',
+        xaxis: { title: 'Variable' },
+        yaxis: { title: 'Correlación con quality' }
+      }, { responsive: true });
+
+      Plotly.newPlot('chart-r2', [{
+        x: MODEL_COMPARISON.map(m => m.Modelo),
+        y: MODEL_COMPARISON.map(m => m.R2),
+        text: MODEL_COMPARISON.map(m => m.R2.toFixed(4)),
+        textposition: 'auto',
+        type: 'bar',
+        marker: { color: '#722f37' }
+      }], {
+        title: 'Coeficiente de determinación R²',
+        yaxis: { title: 'R²', range: [0, 0.45] }
+      }, { responsive: true });
+    }
+
+    // --- SIMULADOR ---
+    function updateSimulator() {
+      const alcohol = parseFloat(document.getElementById('sl-alcohol').value);
+      const volatile = parseFloat(document.getElementById('sl-volatile').value);
+      const sulphates = parseFloat(document.getElementById('sl-sulphates').value);
+      const citric = parseFloat(document.getElementById('sl-citric').value);
+      const sulfur = parseFloat(document.getElementById('sl-sulfur').value);
+
+      document.getElementById('val-alcohol').textContent = alcohol.toFixed(1);
+      document.getElementById('val-volatile').textContent = volatile.toFixed(2);
+      document.getElementById('val-sulphates').textContent = sulphates.toFixed(2);
+      document.getElementById('val-citric').textContent = citric.toFixed(2);
+      document.getElementById('val-sulfur').textContent = sulfur.toFixed(1);
+
+      const predicted = BETA.Intercepto
+        + BETA.alcohol * alcohol
+        + BETA.volatile_acidity * volatile
+        + BETA.sulphates * sulphates
+        + BETA.citric_acid * citric
+        + BETA.total_sulfur_dioxide * sulfur;
+
+      document.getElementById('sim-result').textContent = `${predicted.toFixed(2)} puntos`;
+    }
+
+    // --- EXPLORAR CSV ---
+    let parsedRows = [];
+    let numericCols = [];
+
+    function handleCSV(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      Papa.parse(file, {
+        header: true,
+        dynamicTyping: true,
+        skipEmptyLines: true,
+        complete: function(results) {
+          if (!results.data || results.data.length === 0) {
+            document.getElementById('csv-status').innerHTML =
+              `<div class="callout error">El archivo CSV está vacío o no tiene un formato válido.</div>`;
+            return;
+          }
+
+          const rawCols = Object.keys(results.data[0]);
+          const colMap = {};
+          rawCols.forEach(c => {
+            colMap[c] = String(c).trim().toLowerCase().replace(/\s+/g, '_');
+          });
+
+          parsedRows = results.data.map(row => {
+            const cleanRow = {};
+            for (const [oldK, newK] of Object.entries(colMap)) {
+              cleanRow[newK] = row[oldK];
+            }
+            return cleanRow;
+          });
+
+          const cols = Object.values(colMap);
+          document.getElementById('csv-status').innerHTML =
+            `<div class="callout success">Archivo cargado: ${parsedRows.length.toLocaleString()} filas y ${cols.length} columnas</div>`;
+          document.getElementById('csv-content').style.display = 'block';
+
+          let prevHtml = `<table><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>`;
+          parsedRows.slice(0, 20).forEach(r => {
+            prevHtml += `<tr>${cols.map(c => `<td>${r[c] ?? ''}</td>`).join('')}</tr>`;
+          });
+          prevHtml += `</tbody></table>`;
+          document.getElementById('csv-preview').innerHTML = prevHtml;
+
+          numericCols = cols.filter(c => typeof parsedRows[0][c] === 'number' && !isNaN(parsedRows[0][c]));
+
+          if (numericCols.length > 0) {
+            const select = document.getElementById('csv-var-select');
+            select.innerHTML = numericCols.map(c => `<option value="${c}">${c}</option>`).join('');
+            updateCSVHistogram();
+            renderCSVDescribe();
+
+            if (numericCols.includes('quality') && numericCols.includes('alcohol')) {
+              document.getElementById('csv-scatter-container').style.display = 'block';
+              renderCSVScatter();
+            } else {
+              document.getElementById('csv-scatter-container').style.display = 'none';
+            }
+          }
+        },
+        error: function(err) {
+          document.getElementById('csv-status').innerHTML =
+            `<div class="callout error">No se pudo leer el CSV: ${err.message}</div>`;
+        }
+      });
+    }
+
+    function updateCSVHistogram() {
+      const col = document.getElementById('csv-var-select').value;
+      const vals = parsedRows.map(r => r[col]).filter(v => typeof v === 'number' && !isNaN(v));
+      Plotly.newPlot('chart-csv-hist', [{
+        x: vals,
+        type: 'histogram',
+        nbinsx: 30,
+        marker: { color: '#722f37' }
+      }], {
+        title: `Distribución de ${col}`,
+        xaxis: { title: col },
+        yaxis: { title: 'Frecuencia' }
+      }, { responsive: true });
+    }
+
+    function renderCSVDescribe() {
+      let html = `<table><thead><tr>
+        <th>Variable</th><th>count</th><th>mean</th><th>std</th><th>min</th><th>50%</th><th>max</th>
+      </tr></thead><tbody>`;
+
+      numericCols.forEach(col => {
+        const vals = parsedRows.map(r => r[col]).filter(v => typeof v === 'number' && !isNaN(v)).sort((a, b) => a - b);
+        const n = vals.length;
+        const mean = vals.reduce((a, b) => a + b, 0) / n;
+        const variance = vals.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / (n > 1 ? n - 1 : 1);
+        const std = Math.sqrt(variance);
+        const min = vals[0];
+        const max = vals[n - 1];
+        const median = n % 2 === 0 ? (vals[n / 2 - 1] + vals[n / 2]) / 2 : vals[Math.floor(n / 2)];
+
+        html += `<tr>
+          <td>${col}</td>
+          <td>${n}</td>
+          <td>${mean.toFixed(4)}</td>
+          <td>${std.toFixed(4)}</td>
+          <td>${min}</td>
+          <td>${median.toFixed(4)}</td>
+          <td>${max}</td>
+        </tr>`;
+      });
+
+      html += `</tbody></table>`;
+      document.getElementById('csv-describe').innerHTML = html;
+    }
+
+    function renderCSVScatter() {
+      const xs = [];
+      const ys = [];
+      parsedRows.forEach(r => {
+        if (typeof r.alcohol === 'number' && typeof r.quality === 'number') {
+          xs.push(r.alcohol);
+          ys.push(r.quality);
+        }
+      });
+
+      const n = xs.length;
+      const meanX = xs.reduce((a, b) => a + b, 0) / n;
+      const meanY = ys.reduce((a, b) => a + b, 0) / n;
+      let num = 0, den = 0;
+      for (let i = 0; i < n; i++) {
+        num += (xs[i] - meanX) * (ys[i] - meanY);
+        den += Math.pow(xs[i] - meanX, 2);
+      }
+      const slope = num / den;
+      const intercept = meanY - slope * meanX;
+      const minX = Math.min(...xs);
+      const maxX = Math.max(...xs);
+
+      Plotly.newPlot('chart-csv-scatter', [
+        {
+          x: xs,
+          y: ys,
+          mode: 'markers',
+          type: 'scatter',
+          name: 'Observaciones',
+          marker: { opacity: 0.55, color: '#722f37' }
+        },
+        {
+          x: [minX, maxX],
+          y: [intercept + slope * minX, intercept + slope * maxX],
+          mode: 'lines',
+          type: 'scatter',
+          name: 'Tendencia OLS',
+          line: { color: '#1d4ed8', width: 2.5 }
+        }
+      ], {
+        title: 'Alcohol y calidad',
+        xaxis: { title: 'alcohol' },
+        yaxis: { title: 'quality' }
+      }, { responsive: true });
+    }
+
+    renderSummaryTable('table-summary-1');
+    renderSummaryTable('table-summary-2');
+    renderModelTables();
+    renderCharts();
+    updateSimulator();
+  </script>
+</body>
+</html>
